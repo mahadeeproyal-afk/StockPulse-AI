@@ -1,0 +1,1 @@
+"""StockPulse AI application package."""

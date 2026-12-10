@@ -2,14 +2,27 @@
 
 import streamlit as st
 
+from app.ui.dashboard import render_dashboard
+from app.ui.stock_analysis import render_stock_analysis
 
-PAGES = (
-    "Dashboard",
-    "Stock Analysis",
-    "Predictions",
-    "Model Arena",
-    "Portfolio",
+
+ACTIVE_PAGE_KEY = "active_page"
+NAVIGATION = (
+    ("Dashboard", ":material/dashboard:"),
+    ("Stock Analysis", ":material/show_chart:"),
+    ("Predictions", ":material/psychology:"),
+    ("Model Arena", ":material/science:"),
+    ("Portfolio", ":material/account_balance_wallet:"),
+    ("Watchlist", ":material/bookmarks:"),
+    ("Settings", ":material/settings:"),
 )
+PAGE_NAMES = tuple(label for label, _ in NAVIGATION)
+
+
+def set_active_page(page: str) -> None:
+    if page not in PAGE_NAMES:
+        raise ValueError(f"Unknown page: {page}")
+    st.session_state[ACTIVE_PAGE_KEY] = page
 
 
 def main() -> None:
@@ -19,137 +32,100 @@ def main() -> None:
         layout="wide",
         initial_sidebar_state="expanded",
     )
-
     st.markdown(
         """
         <style>
-            .stApp {
-                background:
-                    radial-gradient(ellipse at 12% 0%, #142238 0, transparent 38%),
-                    #0b1120;
-            }
-            [data-testid="stSidebar"] {
-                background-color: #0e1728;
-                border-right: 1px solid #1e2b40;
-            }
-            .hero {
-                padding: 1.6rem 1.8rem;
-                margin: 0.6rem 0 1.4rem;
-                border: 1px solid #253650;
-                border-radius: 16px;
-                background: linear-gradient(115deg, #13243b, #101a2b 72%);
-            }
-            .eyebrow {
-                color: #66d9b2;
-                font-size: 0.76rem;
+            .sp-overline {
+                color: #8B9BB1;
+                font-size: 0.72rem;
                 font-weight: 700;
                 letter-spacing: 0.12em;
-                text-transform: uppercase;
+                margin-bottom: 0.2rem;
             }
-            .hero h1 {
-                margin: 0.4rem 0;
-                color: #f2f6fc;
-                font-size: 2.25rem;
+            .sp-secondary {
+                color: #8B9BB1;
+                font-size: 0.86rem;
             }
-            .hero p, .metric-card p, .metric-card small {
-                color: #a7b5c9;
+            .sp-badge {
+                background: #17263B;
+                border: 1px solid #263449;
+                border-radius: 999px;
+                color: #36D6A0;
+                display: inline-block;
+                font-size: 0.7rem;
+                font-weight: 700;
+                letter-spacing: 0.06em;
+                padding: 0.26rem 0.65rem;
             }
-            .metric-card {
-                min-height: 112px;
-                padding: 1rem 1.1rem;
-                border: 1px solid #253650;
-                border-radius: 12px;
-                background-color: #111c2e;
+            .sp-badge--warning {
+                background: #3B2E13;
+                border-color: #8A6A22;
+                color: #FBBF24;
             }
-            .metric-card p {
-                margin: 0;
-                font-size: 0.85rem;
+            .sp-section-note {
+                color: #8B9BB1;
+                font-size: 0.82rem;
             }
-            .metric-card h3 {
-                margin: 0.65rem 0 0.2rem;
-                color: #e8eef8;
-                font-size: 1.15rem;
+            .sp-metric-label {
+                color: #8B9BB1;
+                font-size: 0.875rem;
+                line-height: 1.25;
             }
-            .section-heading {
-                margin: 1.6rem 0 0.6rem;
-                color: #e8eef8;
-                font-size: 1.2rem;
-                font-weight: 650;
-            }
-            .stCaption {
-                color: #91a2ba;
+            .sp-metric-value {
+                font-size: 1.75rem;
+                font-weight: 600;
+                line-height: 1.2;
+                margin-top: 0.25rem;
             }
         </style>
         """,
         unsafe_allow_html=True,
     )
 
+    if ACTIVE_PAGE_KEY not in st.session_state:
+        st.session_state[ACTIVE_PAGE_KEY] = NAVIGATION[0][0]
+
     with st.sidebar:
-        st.markdown("## 📈 StockPulse AI")
-        st.caption("Indian market intelligence")
-        page = st.radio("Navigate", PAGES, label_visibility="collapsed")
+        st.markdown("### :material/monitoring: StockPulse AI")
+        st.caption("INDIAN MARKET RESEARCH")
         st.divider()
-        st.caption("Early development version · v0.1.0")
-
-    if page == "Dashboard":
-        render_dashboard()
-    else:
-        render_placeholder(page)
-
-
-def render_dashboard() -> None:
-    st.markdown(
-        """
-        <section class="hero">
-            <div class="eyebrow">Market workspace · Early development</div>
-            <h1>Welcome to StockPulse AI</h1>
-            <p>
-                A growing workspace for Indian equity research.
-                Market data is not connected yet.
-            </p>
-        </section>
-        """,
-        unsafe_allow_html=True,
-    )
-
-    st.markdown('<div class="section-heading">Market overview</div>', unsafe_allow_html=True)
-    columns = st.columns(3)
-    for column, label, detail in zip(
-        columns,
-        ("NIFTY 50", "SENSEX", "India VIX"),
-        ("Index data not connected", "Index data not connected", "Index data not connected"),
-    ):
-        with column:
-            st.markdown(
-                f"""
-                <div class="metric-card">
-                    <p>{label}</p>
-                    <h3>Not connected</h3>
-                    <small>{detail}</small>
-                </div>
-                """,
-                unsafe_allow_html=True,
+        for label, icon in NAVIGATION:
+            st.button(
+                label,
+                icon=icon,
+                key=f"navigation_{label.lower().replace(' ', '_')}",
+                type="primary" if st.session_state[ACTIVE_PAGE_KEY] == label else "secondary",
+                use_container_width=True,
+                on_click=set_active_page,
+                args=(label,),
             )
+        st.divider()
+        st.caption("Early development · v0.2.1")
 
-    st.markdown('<div class="section-heading">Your workspace</div>', unsafe_allow_html=True)
-    st.info(
-        "Use the navigation menu to explore the sections planned for StockPulse AI. "
-        "Features will be added in small, testable milestones."
-    )
-    st.caption(
-        "For learning and software development only. This application does not provide "
-        "investment advice."
-    )
+    page = st.session_state[ACTIVE_PAGE_KEY]
+    if page == "Dashboard":
+        render_dashboard(set_active_page)
+    elif page == "Stock Analysis":
+        render_stock_analysis()
+    elif page == "Predictions":
+        render_placeholder(page)
+    elif page == "Model Arena":
+        render_placeholder(page)
+    elif page == "Portfolio":
+        render_placeholder(page)
+    elif page == "Watchlist":
+        render_placeholder(page)
+    else:
+        render_placeholder("Settings")
 
 
 def render_placeholder(page: str) -> None:
-    st.title(page)
-    st.info(
-        f"{page} is planned, but is not available in this early development version yet."
-    )
+    st.markdown('<div class="sp-overline">WORKSPACE</div>', unsafe_allow_html=True)
+    st.markdown(f"## {page}")
+    st.info(f"{page} is planned and is not available in this development version.")
     if page == "Predictions":
         st.warning(
-            "**Risk disclaimer:** Predictions are not available. Future features will be "
+            "**Risk disclaimer:** Predictions are not available. Future outputs will be "
             "experimental and are not investment advice. Never make financial decisions "
             "based only on model outputs."
         )

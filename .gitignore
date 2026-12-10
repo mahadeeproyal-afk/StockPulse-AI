@@ -21,7 +21,8 @@ htmlcov/
 .env
 .env.*
 !.env.example
-data/
+/data/
+.streamlit/secrets.toml
 *.db
 *.sqlite
 *.sqlite3
