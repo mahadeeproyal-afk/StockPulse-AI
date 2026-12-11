@@ -26,14 +26,49 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
-Start the app:
+Start the app using the official project launcher:
 
 ```powershell
-python -m streamlit run app/main.py
+& "E:\StockPulse-AI\launch.ps1"
 ```
 
-Streamlit prints a local URL, usually `http://localhost:8501`. Stop the app
-with `Ctrl+C`.
+The launcher resolves the project root from its own location, verifies the
+`.venv` Python and required imports, and starts Streamlit on exactly
+`http://127.0.0.1:8508`. It does not switch to another port if 8508 is busy.
+Stop the app with `Ctrl+C`. To run it from PowerShell outside the project
+directory, use the absolute path above.
+
+Do not use `streamlit run app/main.py` directly. In this project, the
+`python -m streamlit` form ensures the project root is available for package
+imports.
+
+### Stop stale StockPulse processes safely
+
+The repository may contain older process trees on ports 8501 or 8502.
+The launcher does not terminate any existing process. Inspect each listener
+before stopping its exact PID:
+
+```powershell
+Get-NetTCPConnection -State Listen -LocalPort 8501,8502,8508 |
+    Select-Object LocalAddress,LocalPort,OwningProcess
+```
+
+For a suspicious PID, verify it belongs to StockPulse before stopping it:
+
+```powershell
+Get-CimInstance Win32_Process -Filter "ProcessId = <PID>" |
+    Select-Object ProcessId,ParentProcessId,ExecutablePath,CommandLine
+```
+
+Only stop it when the command line includes `StockPulse-AI` or
+`app/main.py`, for example:
+
+```powershell
+Stop-Process -Id <PID> -ErrorAction Stop
+```
+
+Do not run name-based bulk kills; unrelated applications may share Python or
+Streamlit and must be left running.
 
 ## Stock Analysis
 
@@ -90,7 +125,7 @@ variable in PowerShell before starting Streamlit:
 
 ```powershell
 $env:ALPHA_VANTAGE_API_KEY = "your-key"
-python -m streamlit run app/main.py
+& "E:\StockPulse-AI\launch.ps1"
 ```
 
 Alternatively, create `.streamlit/secrets.toml` locally:
@@ -138,7 +173,7 @@ working external market-data connection.
 
 ## Current navigation
 
-- Dashboard (market indices show **Not connected**; no values are invented)
+- Dashboard (NIFTY 50, SENSEX and India VIX use historical Yahoo Finance bars)
 - Stock Analysis
 - Predictions (placeholder with risk disclaimer)
 - Model Arena (placeholder)

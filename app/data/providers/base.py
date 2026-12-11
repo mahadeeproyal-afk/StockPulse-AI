@@ -29,6 +29,14 @@ class Instrument:
 
 
 @dataclass(frozen=True)
+class IndexInstrument:
+    name: str
+    exchange: str
+    instrument_type: str
+    yahoo_symbol: str
+
+
+@dataclass(frozen=True)
 class ProviderHealth:
     name: str
     configured: bool

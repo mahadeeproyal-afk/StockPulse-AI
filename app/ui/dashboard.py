@@ -1,8 +1,15 @@
 """Dashboard page."""
 
 from collections.abc import Callable
+from datetime import timedelta
+from datetime import datetime
 
 import streamlit as st
+
+from app.data.index_data import fetch_index_history
+from app.data.providers.base import InvalidTickerError, MarketDataError
+from app.data.symbol_universe import load_index_directory
+from app.ui.common import INDIAN_STANDARD_TIME
 
 
 def render_dashboard(on_navigate: Callable[[str], None]) -> None:
@@ -12,15 +19,36 @@ def render_dashboard(on_navigate: Callable[[str], None]) -> None:
 
     st.markdown("### Benchmark indices")
     index_columns = st.columns(3)
-    for column, index_name in zip(index_columns, ("NIFTY 50", "SENSEX", "India VIX")):
+    today = datetime.now(INDIAN_STANDARD_TIME).date()
+    for column, index_instrument in zip(index_columns, load_index_directory()):
         with column:
             with st.container(border=True):
-                st.metric(index_name, "Not connected")
-                st.caption("No index-data provider is configured.")
+                try:
+                    history = fetch_index_history(
+                        index_instrument.yahoo_symbol,
+                        today - timedelta(days=30),
+                        today,
+                    )
+                    if history.frame.empty:
+                        st.metric(index_instrument.name, "Unavailable")
+                        st.caption(
+                            f"{history.provider_name} · no historical bar returned"
+                        )
+                    else:
+                        latest_close = float(history.frame["Close"].iloc[-1])
+                        last_date = history.frame.index[-1].date().isoformat()
+                        st.metric(index_instrument.name, f"{latest_close:,.2f}")
+                        st.caption(
+                            f"Historical · {history.provider_name} · "
+                            f"last bar {last_date}"
+                        )
+                except (InvalidTickerError, MarketDataError, ValueError) as exc:
+                    st.metric(index_instrument.name, "Unavailable")
+                    st.caption(f"Yahoo Finance historical data unavailable: {exc}")
 
     st.info(
-        "Market-data status: Yahoo Finance historical equities are available in Stock "
-        "Analysis. Index values and real-time feeds are not connected."
+        "Market-data status: Yahoo Finance historical index and equity data may be "
+        "available. Index cards are not live, delayed or real-time feeds."
     )
 
     left_column, right_column = st.columns(2)

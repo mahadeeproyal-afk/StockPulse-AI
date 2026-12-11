@@ -19,6 +19,7 @@ from app.data.providers.yahoo_provider import YahooFinanceProvider
 INDIAN_STANDARD_TIME = timezone(timedelta(hours=5, minutes=30), name="IST")
 TICKER_PATTERN = re.compile(r"^[A-Z0-9^=_&.-]{1,32}$")
 REQUIRED_COLUMNS = ("Open", "High", "Low", "Close", "Volume")
+APPROVED_INDEX_SYMBOLS = frozenset(("^NSEI", "^BSESN", "^INDIAVIX"))
 
 
 def normalize_ticker(symbol: str) -> str:
@@ -32,6 +33,8 @@ def normalize_ticker(symbol: str) -> str:
             "Ticker contains unsupported characters. Use a provider symbol such as "
             "RELIANCE.NS or RELIANCE.BO."
         )
+    if normalized in APPROVED_INDEX_SYMBOLS:
+        return normalized
     if not normalized.endswith((".NS", ".BO", ".BSE")):
         raise InvalidTickerError(
             "Use an NSE ticker ending in .NS, a BSE ticker ending in .BO, or a "

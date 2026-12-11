@@ -6,11 +6,13 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from app.data import market_data
+from app.data import index_data
 from app.data.symbol_universe import load_instrument_directory
 from app.data.providers.base import HistoricalData
 from app.data.providers import yahoo_provider
 from app.main import ACTIVE_PAGE_KEY, NAVIGATION
 from app.ui import stock_analysis
+from app.ui import dashboard
 from app.ui.common import (
     INDIAN_STANDARD_TIME,
     calculate_daily_metrics,
@@ -23,10 +25,26 @@ APP_PATH = Path(__file__).resolve().parents[1] / "app" / "main.py"
 
 
 @pytest.fixture(autouse=True)
-def clear_market_data_cache():
+def clear_market_data_cache(monkeypatch):
     market_data.fetch_historical_data.clear()
+    index_data.fetch_index_history.clear()
+    monkeypatch.setattr(
+        dashboard,
+        "fetch_index_history",
+        lambda symbol, start_date, end_date: HistoricalData(
+            frame=pd.DataFrame(
+                columns=["Open", "High", "Low", "Close", "Volume"]
+            ),
+            retrieved_at=datetime.now(INDIAN_STANDARD_TIME),
+            provider_name="Yahoo Finance",
+            provider_symbol=symbol,
+            adjustment_method="Adjusted OHLC (yfinance auto_adjust=True)",
+            fallback_reason="No index data returned.",
+        ),
+    )
     yield
     market_data.fetch_historical_data.clear()
+    index_data.fetch_index_history.clear()
 
 
 def _history_frame() -> pd.DataFrame:
@@ -49,12 +67,31 @@ def _show_stock_analysis(app: AppTest) -> AppTest:
     return app.run()
 
 
-def test_dashboard_loads_without_market_data() -> None:
+def test_dashboard_loads_without_market_data(monkeypatch) -> None:
+    from app.data.providers.base import HistoricalData
+
+    def unavailable_index_history(symbol, start_date, end_date):
+        return HistoricalData(
+            frame=pd.DataFrame(
+                columns=["Open", "High", "Low", "Close", "Volume"]
+            ),
+            retrieved_at=datetime.now(INDIAN_STANDARD_TIME),
+            provider_name="Yahoo Finance",
+            provider_symbol=symbol,
+            adjustment_method="Adjusted OHLC (yfinance auto_adjust=True)",
+            fallback_reason="No index data returned.",
+        )
+
+    monkeypatch.setattr(
+        dashboard,
+        "fetch_index_history",
+        unavailable_index_history,
+    )
     app = AppTest.from_file(str(APP_PATH)).run()
 
     assert not app.exception
     assert any("Market overview" in item.value for item in app.markdown)
-    assert any(metric.value == "Not connected" for metric in app.metric)
+    assert len([metric for metric in app.metric if metric.value == "Unavailable"]) == 3
 
 
 def test_predictions_navigation_shows_disclaimer() -> None:
@@ -301,6 +338,9 @@ def test_supported_exchange_suffixes_are_normalized() -> None:
     assert market_data.normalize_ticker(" reliance.ns ") == "RELIANCE.NS"
     assert market_data.normalize_ticker("reliance.bo") == "RELIANCE.BO"
     assert market_data.normalize_ticker("reliance.bse") == "RELIANCE.BSE"
+    assert market_data.normalize_ticker(" ^nsei ") == "^NSEI"
+    assert market_data.normalize_ticker("^BSESN") == "^BSESN"
+    assert market_data.normalize_ticker("^INDIAVIX") == "^INDIAVIX"
 
 
 def test_empty_history_is_reported_without_chart(monkeypatch) -> None:
